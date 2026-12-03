@@ -456,7 +456,7 @@ const PUNKTE = {
   tier: 1,        // Eule, Hase, Reh, Rentier zum ersten Mal
   aktion: 2,      // Feuer, Schneemann, Brücke, Sack komplett
   tipp: 1, tippBonus: 3, tippBonusAb: 6,
-  max: 175
+  max: 176
 };
 const KATALOG = [
   { id:"gluehwein", art:"1001", name:"Ein Glühwein auf dem Weihnachtsmarkt", kosten:7 },
@@ -2752,7 +2752,7 @@ function renderPuzzle(d, day){
 function figDay(){ if (!ENTWURF) return currentDay(); let m = 0; for (let d=1; d<=24; d++) if (state.solved[d]) m = d; return Math.min(24, m + 1); }   // Entwurf: er steht an der nächsten offenen Station, wie live am heutigen Tag
 function solveDay(d){
   if (state.solved[d]) return;   // einmal gelöst bleibt gelöst (kein zweites Mal, kein Überschreiben von „pünktlich“)
-  const now_ = currentDay() === d || (d <= 3 && currentDay() <= 4);   // Kulanz: 1.–3. gelten bis zum 4.12. als pünktlich (Neustart nach Datenverlust)
+  const now_ = currentDay() === d;
   if (ENTWURF){ const prev = figDay(); if (!state.solved[d] && d + 1 > prev && d < 24) foxFrom = prev; }
   state.solved[d] = now_ ? "puenktlich" : "spaeter";
   const basis = CONFIG.tage[d-1].punkte !== undefined ? CONFIG.tage[d-1].punkte : PUNKTE.station;
