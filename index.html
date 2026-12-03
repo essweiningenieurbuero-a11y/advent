@@ -515,7 +515,10 @@ const FOTO_AUFGABEN = [
   ["kastanie", "Eine Kastanie"], ["tier", "Ein Tier, das nicht Mizzi ist"], ["laden", "Ein Laden, in dem du schon mal gegessen hast"],
   ["mittag", "Dein Mittagessen"], ["zaehne", "Du beim Zähneputzen"], ["rene", "René, wie er schläft"] ];
 if (!ENTWURF) try { const s = localStorage.getItem(KEY); if (s) state = Object.assign(state, JSON.parse(s)); } catch(e){}   // Entwurf: nichts laden, jeder Neuladen beginnt bei null
-/* Startstand mitgeben: Link + "#stand=<base64 JSON>". Wird nur übernommen, wenn hier noch nichts gespeichert ist (Neuinstallation nach Datenverlust). */
+/* Startstand nach dem Datenverlust am 3.12.: Wer den Kalender zum ersten Mal öffnet (noch nichts gespeichert), beginnt mit diesem Stand. */
+const STARTSTAND = { name: "Süßmaus", solved: { 1: "puenktlich", 2: "puenktlich", 3: "puenktlich" }, punkte: [ { key: "station-1", n: 4, label: "Station 1 am selben Tag", t: 1764576000000 }, { key: "station-2", n: 4, label: "Station 2 am selben Tag", t: 1764662400000 }, { key: "station-3", n: 4, label: "Station 3 am selben Tag", t: 1764745200000 } ], lastSeen: 3 };
+if (!ENTWURF && !Object.keys(state.solved || {}).length && !/^stand=/.test(HASH)) { state = Object.assign(state, JSON.parse(JSON.stringify(STARTSTAND))); save(); }
+/* Alternativ per Link + "#stand=<base64 JSON>". Wird nur übernommen, wenn hier noch nichts gespeichert ist. */
 if (!ENTWURF && /^stand=/.test(HASH) && !Object.keys(state.solved || {}).length) try {
   const seed = JSON.parse(decodeURIComponent(escape(atob(HASH.slice(6).replace(/-/g, "+").replace(/_/g, "/")))));
   state = Object.assign(state, seed); save(); try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
