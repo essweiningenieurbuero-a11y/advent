@@ -284,6 +284,8 @@ input[type=text]{width:100%;box-sizing:border-box;font:inherit;font-size:1.15rem
 .trail{width:100%;height:auto;display:block;max-width:100%}
 .station{cursor:pointer}
 .station.locked{cursor:default}
+.banner{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));background:#f8f1e4;color:#2a1f24;padding:12px 14px;border-radius:14px;font-size:.95rem;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:19;cursor:pointer;line-height:1.35}
+.banner .muted{color:#6b5a60}
 .toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);background:#f8f1e4;color:#2a1f24;padding:10px 16px;border-radius:12px;font-size:.95rem;box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:20;max-width:85vw;text-align:center}
 .toast.zeigt{opacity:1;transform:translate(-50%,0)}
 .station text{font-family:var(--display);font-size:20px;fill:var(--snow);text-anchor:middle;dominant-baseline:central;pointer-events:none}
@@ -1159,7 +1161,7 @@ function renderHome(day){
     if (zw){ const gespielt = zw.filter(v => v).length, richtig = zw.reduce((n, v, i) => n + (v && tips[i] === v ? 1 : 0), 0), offen = zw.length - gespielt;
       if (gespielt){ const q = richtig / gespielt;
         const satz = q >= .66 ? `Nikolausi staunt: ${richtig} von ${gespielt} richtig. Wenn das so weitergeht, holen sich die Rentiere Nachhilfe bei dir.` : q >= .34 ? `${richtig} von ${gespielt} richtig. Solide. ${offen ? "Heute wird's entschieden." : ""}` : `Oh weh, ${richtig} von ${gespielt}. ${offen ? "Hoffentlich läuft's heute besser, die Rentiere drücken die Hufe." : "Die Rentiere schweigen taktvoll."}`;
-        zwischen = `<div class="card small" style="margin:10px 0 0;text-align:left"><b>Zwischenstand Spieltag</b><br>${satz}${offen ? `<br><span class="muted">${offen} Spiel${offen === 1 ? "" : "e"} noch offen. Auswertung morgen.</span>` : ""}</div>`; } }
+        zwischen = `<div class="banner" data-day="${tippTag}"><b>Spieltag, Zwischenstand</b><br>${satz}<br><span class="muted">${offen ? `${offen} Spiel${offen === 1 ? "" : "e"} noch offen. ` : ""}Antippen für die Ergebnisse.</span></div>`; } }
   }
   return `<p class="small" style="text-align:center;margin:0 0 6px"><span class="eyebrow">${day===0?"Bald geht es los":day+". Dezember"}</span><br>${todayLine}${openUnsolved.length ? ` <span class="muted">Noch offen: ${openUnsolved.join(", ")}.</span>` : ""}${discover}${erinnerung}</p>${zwischen}
     <svg class="trail" viewBox="0 0 ${SCENE_W} ${SCENE_H}" xmlns="http://www.w3.org/2000/svg" aria-label="Der Weg mit 24 Stationen">
@@ -1366,7 +1368,14 @@ function tippGame(p, d){
       <div class="tips ${geprueft ? "fest" : ""}">${p.spiele.map((m, i) => row(i, m, geprueft && echt ? eigene : eigene, "res", marks[i])).join("")}</div>
       ${echt && !geprueft ? `<button class="btn" id="res-check" ${allEigene ? "" : "disabled"}>Nachschauen lassen</button>` : ""}
       <p class="feedback ${fertig ? "right" : ""}" style="margin:0">${fertig ? `${punkte} richtig getippt: ${punkte * PUNKTE.tipp} Bonbons${punkte >= PUNKTE.tippBonusAb ? ` plus ${PUNKTE.tippBonus} Bonus` : ""} ins Glas.` : (echt ? "" : `${punkte} richtig bisher`)}</p>`;
-  } else if (state.solved[d]) out += `<p class="small muted" style="margin:0">Auswertung am Montag.</p>`;
+  } else if (state.solved[d]){
+    const zw = p.ergebnisse || p.zwischen;
+    if (zw && zw.some(v => v)){
+      const gespielt = zw.filter(v => v).length, richtig = zw.reduce((n, v, i) => n + (v && tips[i] === v ? 1 : 0), 0);
+      const zrow = (m, i) => { const v = zw[i]; const mark = v ? (tips[i] === v ? "ok" : "nein") : ""; return `<div class="tiprow ${mark}"><span class="team">${esc(m[0])} – ${esc(m[1])}</span><span class="tri">${v ? `<span style="display:inline-block;min-width:34px;text-align:center;padding:5px 8px;border-radius:8px;background:var(--candle);color:#2a1f24;font-weight:700">${v}</span><span style="display:inline-block;padding:0 10px;font-weight:700;color:${mark === "ok" ? "#8fd3a8" : "#e08a8a"}">${mark === "ok" ? "✓" : "✗"}</span>` : `<span class="small muted" style="padding:0 8px">noch offen</span>`}</span></div>`; };
+      out += `<div class="sep"></div><p class="eyebrow" style="text-align:left;margin:0">Zwischenstand</p><p class="small muted" style="margin:0 0 6px">Links das Ergebnis (1, X oder 2), rechts ob dein Tipp stimmt. Dein Tipp steht oben.</p><div class="tips fest">${p.spiele.map(zrow).join("")}</div><p class="feedback right" style="margin:0">${richtig} von ${gespielt} richtig${gespielt < zw.length ? `, ${zw.length - gespielt} Spiele noch offen. Bonbons gibt es morgen nach der Auswertung.` : "."}</p>`;
+    } else out += `<p class="small muted" style="margin:0">Auswertung am Montag.</p>`;
+  }
   return out;
 }
 function bindTipp(){
@@ -2774,6 +2783,7 @@ let toastTimer = 0;
 function toast(t){ let el = document.getElementById("toast"); if (!el){ el = document.createElement("div"); el.id = "toast"; el.className = "toast"; document.body.appendChild(el); } el.textContent = t; el.classList.add("zeigt"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("zeigt"), 2600); }
 function openDay(d){ state.open = d; feedback=""; view="puzzle"; save(); render(); window.scrollTo(0,0); }
 function bind(){
+  app.querySelectorAll("button[data-day], .banner[data-day]").forEach(b => { b.onclick = () => openDay(+b.dataset.day); });   // Knöpfe im Kopf (Auswertung, Zwischenstand)
   app.querySelectorAll(".station.locked").forEach(g => { g.onclick = () => { const d = +g.dataset.day, day = currentDay(); toast(d === day + 1 ? `Station ${d} öffnet sich morgen um Mitternacht.` : d > RIVER_DAY && day >= d && !state.solved[RIVER_DAY] ? "Erst muss der Nikolaus über den Fluss." : "Noch nicht. Eins nach dem anderen."); }; });
   app.querySelectorAll(".station:not(.locked)").forEach(g => {
     g.onclick = () => openDay(+g.dataset.day);
