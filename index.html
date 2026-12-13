@@ -398,7 +398,7 @@ const CONFIG = {
       belohnung:"" , nachricht:"Dann hat er also nicht übertrieben. Oder nur ein bisschen. Ich fang an zu verstehen, warum er mich zu dir geschickt hat, {name}." },
     { art:"spiel", spiel:"tipp", titel:"Spieltag", story:"Im Dorf reden alle vom Fußball am Wochenende, und ich verstehe kein Wort. Sie wollen, dass ich mittippe. {name}, du verstehst das doch. Tipp für mich, und am Montag gucken wir, wie gut wir waren.", plan:"Freitag, 11.12. Bundesliga-Wochenende 11. bis 13.12. Sie tippt alle neun Spiele (1, X, 2). Pro richtigem Spiel ein Bonbon, ab sechs richtigen drei Bonus. Am Montag, 14.12., erinnert die App an die Auswertung. Lea trägt am Montag die Ergebnisse ein und tippt „Nachschauen lassen“: Hat Claude die echten Ergebnisse am Sonntagabend hinterlegt (du schreibst nur „Ergebnisse“), bekommt jede Zeile einen grünen Haken oder ein rotes Kreuz mit dem richtigen Ergebnis markiert, gezählt wird nach den echten. Sind keine hinterlegt, zählt ihre Eingabe.",
       text:"Der Nikolaus versteht nichts von Fußball, du schon. Tipp alle neun Spiele vom Wochenende: 1 Heimsieg, X Unentschieden, 2 Auswärtssieg. Am Montag wird abgerechnet.",
-      spiele:[["Dortmund","Augsburg"],["VfB Stuttgart","Union Berlin"],["Hoffenheim","Bayern"],["Mainz 05","Freiburg"],["Gladbach","Frankfurt"],["Hamburger SV","Schalke 04"],["1. FC Köln","RB Leipzig"],["Werder Bremen","Leverkusen"],["Paderborn","Elversberg"]],
+      spiele:[["Dortmund","Augsburg"],["VfB Stuttgart","Union"],["Hoffenheim","Bayern"],["Mainz 05","Freiburg"],["Gladbach","Frankfurt"],["HSV","Schalke 04"],["1. FC Köln","RB Leipzig"],["Bremen","Leverkusen"],["Paderborn","Elversberg"]],
       auswertungTag:14, ziel:6, ergebnisse:["1","1","1","2","X","2","1","2","2"], zwischen:null,   // Zwischenstand (null = noch nicht gespielt), wird am Sonntagabend durch ergebnisse ersetzt
         // am 13.12. abends eintragen: ["1","X","2","1","2","1","X","1","2"] in Spielreihenfolge; dann rechnet die App am 14. selbst
       belohnung:"Pro richtigem Spiel ein Bonbon, ab sechs richtigen drei extra. Auswertung am Montag.", nachricht:"Die Tipps sind drin. Ich hab sie dem Wirt gegeben, der die Zettel sammelt. Am Montag zählen wir nach, {name}. Falls wir gewinnen, erzähle ich im Dorf, es war meine Idee." },
@@ -1347,9 +1347,13 @@ function bindDart(){
 function tippGame(p, d){
   const tips = (state.tipps || {})[d] || {};
   /* Ergebnisse: Lea trägt sie am Montag ein. Hat René die echten in der App hinterlegt (p.ergebnisse), prüft die App ihre Eingabe (Haken/Kreuz) und zählt nach den echten. */
-  const eigene = (state.ergebnisse || {})[d] || {};
   const echt = p.ergebnisse ? Object.fromEntries(p.ergebnisse.map((v, i) => [i, v])) : null;
+  /* Liegen die echten Ergebnisse vor, wertet die App am Auswertungstag von selbst aus; sie muss nichts eintragen. */
+  if (echt && state.solved[d] && (currentDay() >= p.auswertungTag || ENTWURF) && !(state.ergebnisseGeprueft || {})[d]){
+    state.ergebnisse = state.ergebnisse || {}; state.ergebnisse[d] = Object.assign({}, echt); state.ergebnisseGeprueft = state.ergebnisseGeprueft || {}; state.ergebnisseGeprueft[d] = true; save();
+  }
   const geprueft = !!(state.ergebnisseGeprueft || {})[d];
+  const eigene = (state.ergebnisse || {})[d] || {};
   const res = echt && geprueft ? echt : eigene;
   const all = p.spiele.every((_, i) => tips[i]);
   const auswertung = currentDay() >= p.auswertungTag || ENTWURF;
@@ -1361,10 +1365,10 @@ function tippGame(p, d){
   let out = `<div class="tips">${p.spiele.map((m, i) => row(i, m, tips, "tip")).join("")}</div>`;
   if (!state.solved[d]) out += `<button class="btn" id="tip-save" ${all?"":"disabled"}>Tipps abgeben</button>`;
   if (state.solved[d] && auswertung){
-    const marks = echt && geprueft ? p.spiele.map((_, i) => eigene[i] === echt[i] ? "ok" : "nein") : [];
+    const marks = echt && geprueft ? p.spiele.map((_, i) => tips[i] === echt[i] ? "ok" : "nein") : [];   // Haken: ihr Tipp gegen das echte Ergebnis
     const falsch = marks.filter(m => m === "nein").length;
     out += `<div class="sep"></div><p class="eyebrow" style="text-align:left;margin:0">Auswertung</p>
-      <p class="small muted" style="margin:0">${geprueft && echt ? (falsch ? `Der Nikolaus hat nachgeschaut: ${falsch} Ergebnis${falsch === 1 ? "" : "se"} hattest du anders in Erinnerung, das richtige ist markiert. Gezählt wird nach den echten.` : "Der Nikolaus hat nachgeschaut: alles richtig eingetragen.") : "Wie sind die Spiele ausgegangen? Trag die Ergebnisse ein, der Nikolaus schaut dann nach."}</p>
+      <p class="small muted" style="margin:0">${geprueft && echt ? "Der Nikolaus hat die Ergebnisse mitgebracht. Markiert ist, wie es ausging. Haken: dein Tipp stimmt. Kreuz: daneben."  : "Wie sind die Spiele ausgegangen? Trag die Ergebnisse ein, der Nikolaus schaut dann nach."}</p>
       <div class="tips ${geprueft ? "fest" : ""}">${p.spiele.map((m, i) => row(i, m, geprueft && echt ? eigene : eigene, "res", marks[i])).join("")}</div>
       ${echt && !geprueft ? `<button class="btn" id="res-check" ${allEigene ? "" : "disabled"}>Nachschauen lassen</button>` : ""}
       <p class="feedback ${fertig ? "right" : ""}" style="margin:0">${fertig ? `${punkte} richtig getippt: ${punkte * PUNKTE.tipp} Bonbons${punkte >= PUNKTE.tippBonusAb ? ` plus ${PUNKTE.tippBonus} Bonus` : ""} ins Glas.` : (echt ? "" : `${punkte} richtig bisher`)}</p>`;
